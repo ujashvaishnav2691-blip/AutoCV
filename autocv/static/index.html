@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoCV – ATS Resume Optimiser</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0a0f1e;color:#e2e8f0;min-height:100vh}
+header{background:linear-gradient(135deg,#1a1a4e,#0d47a1);padding:28px 40px}
+header h1{font-size:28px;color:#60a5fa;margin-bottom:4px}
+header p{color:#94a3b8;font-size:14px}
+.container{max-width:960px;margin:0 auto;padding:32px 16px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:700px){.container{grid-template-columns:1fr}}
+.card{background:#131929;border:1px solid #1e3a5f;border-radius:14px;padding:24px}
+.card h2{font-size:15px;color:#60a5fa;text-transform:uppercase;letter-spacing:.07em;margin-bottom:16px}
+.upload-box{border:2px dashed #1e3a5f;border-radius:10px;padding:28px;text-align:center;cursor:pointer;transition:border-color .2s}
+.upload-box:hover{border-color:#3b82f6}
+.upload-box.has-file{border-color:#22c55e;background:#0f2a1a}
+textarea{width:100%;background:#0a0f1e;border:1px solid #1e3a5f;border-radius:8px;padding:12px;color:#e2e8f0;font-size:13px;resize:vertical;min-height:200px;outline:none;font-family:inherit}
+textarea:focus{border-color:#3b82f6}
+.btn{width:100%;padding:14px;border-radius:10px;border:none;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px;transition:all .2s}
+.btn-go{background:linear-gradient(135deg,#2563eb,#7c3aed);color:white}
+.btn-go:hover{opacity:.9;transform:translateY(-1px)}
+.btn-go:disabled{opacity:.4;transform:none;cursor:not-allowed}
+.result-card{grid-column:1/-1;background:#131929;border:1px solid #1e3a5f;border-radius:14px;padding:24px;display:none}
+.scores{display:flex;gap:24px;margin-bottom:20px;flex-wrap:wrap}
+.score-box{background:#0a0f1e;border-radius:10px;padding:16px 24px;text-align:center;flex:1;min-width:140px}
+.score-box .num{font-size:36px;font-weight:700}
+.score-box .lbl{font-size:12px;color:#64748b;margin-top:4px}
+.before .num{color:#ef4444}
+.after .num{color:#22c55e}
+.keywords{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.kw{background:#1e3a5f;border-radius:20px;padding:3px 12px;font-size:12px;color:#93c5fd}
+pre{background:#0a0f1e;border:1px solid #1e3a5f;border-radius:8px;padding:16px;font-size:12px;white-space:pre-wrap;max-height:400px;overflow-y:auto;color:#cbd5e1;font-family:'Courier New',monospace}
+.dl-btn{display:inline-block;background:#059669;color:white;padding:10px 20px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;margin-top:12px}
+.loading{text-align:center;padding:40px;color:#60a5fa;display:none}
+.spinner{display:inline-block;width:40px;height:40px;border:4px solid #1e3a5f;border-top-color:#3b82f6;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.step{font-size:14px;color:#94a3b8;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ AutoCV</h1>
+  <p>AI-powered ATS resume optimiser — match keywords, beat the bots, land interviews</p>
+</header>
+<div class="container">
+
+  <div class="card">
+    <h2>📄 Your Resume</h2>
+    <div class="upload-box" id="dropZone" onclick="document.getElementById('resumeFile').click()">
+      <div style="font-size:32px">📂</div>
+      <div id="fileLabel" style="margin-top:8px;color:#64748b;font-size:14px">Click to upload PDF or TXT</div>
+      <input type="file" id="resumeFile" accept=".pdf,.txt" style="display:none" onchange="handleFile(this)">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💼 Job Description</h2>
+    <textarea id="jobDesc" placeholder="Paste the full job description here...&#10;&#10;Include the job title, requirements, responsibilities, and any skills listed."></textarea>
+  </div>
+
+  <div style="grid-column:1/-1">
+    <button class="btn btn-go" id="goBtn" onclick="optimise()">⚡ Optimise My Resume</button>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div style="font-size:16px;font-weight:600">Optimising your resume...</div>
+    <div class="step" id="stepText">Extracting ATS keywords from job description...</div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <h2>✅ Optimisation Complete</h2>
+    <div class="scores">
+      <div class="score-box before">
+        <div class="num" id="scoreBefore">0%</div>
+        <div class="lbl">ATS Match Before</div>
+      </div>
+      <div class="score-box after">
+        <div class="num" id="scoreAfter">0%</div>
+        <div class="lbl">ATS Match After</div>
+      </div>
+      <div class="score-box" style="flex:2">
+        <div class="lbl" style="text-align:left;margin-bottom:8px;font-size:13px;color:#94a3b8">Keywords found in JD:</div>
+        <div class="keywords" id="keywords"></div>
+      </div>
+    </div>
+    <h2 style="margin-bottom:12px">📋 Optimised Resume</h2>
+    <pre id="resumeOutput"></pre>
+    <a class="dl-btn" id="dlLink" href="#" download="optimised_resume.txt">⬇️ Download Resume</a>
+  </div>
+
+</div>
+
+<script>
+let currentFile = null;
+let currentJobId = null;
+const steps = [
+  "Extracting ATS keywords from job description...",
+  "Analysing your current resume...",
+  "Scoring keyword match...",
+  "Rewriting resume with ATS optimisation...",
+  "Finalising and scoring optimised resume..."
+];
+let stepIdx = 0, stepInterval;
+
+function handleFile(input) {
+  currentFile = input.files[0];
+  const box = document.getElementById('dropZone');
+  const label = document.getElementById('fileLabel');
+  if (currentFile) {
+    box.classList.add('has-file');
+    label.textContent = `✅ ${currentFile.name}`;
+    label.style.color = '#22c55e';
+  }
+}
+
+function startSteps() {
+  stepIdx = 0;
+  document.getElementById('stepText').textContent = steps[0];
+  stepInterval = setInterval(() => {
+    stepIdx = (stepIdx + 1) % steps.length;
+    document.getElementById('stepText').textContent = steps[stepIdx];
+  }, 2500);
+}
+
+async function optimise() {
+  if (!currentFile) { alert('Please upload your resume first.'); return; }
+  const jd = document.getElementById('jobDesc').value.trim();
+  if (!jd) { alert('Please paste the job description.'); return; }
+
+  document.getElementById('goBtn').disabled = true;
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('resultCard').style.display = 'none';
+  startSteps();
+
+  const formData = new FormData();
+  formData.append('resume', currentFile);
+  formData.append('job_description', jd);
+
+  try {
+    const res = await fetch('/optimise', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Optimisation failed');
+
+    currentJobId = data.job_id;
+    clearInterval(stepInterval);
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('resultCard').style.display = 'block';
+    document.getElementById('scoreBefore').textContent = data.match_score_before + '%';
+    document.getElementById('scoreAfter').textContent = data.match_score_after + '%';
+    document.getElementById('resumeOutput').textContent = data.optimised_resume;
+    document.getElementById('dlLink').href = `/download/${currentJobId}`;
+
+    const kw = document.getElementById('keywords');
+    kw.innerHTML = data.keywords_found.slice(0,20).map(k => `<span class="kw">${k}</span>`).join('');
+    document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+  } catch(e) {
+    clearInterval(stepInterval);
+    document.getElementById('loading').style.display = 'none';
+    alert('Error: ' + e.message);
+  }
+  document.getElementById('goBtn').disabled = false;
+}
+</script>
+</body>
+</html>
